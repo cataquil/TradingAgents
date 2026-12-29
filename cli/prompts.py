@@ -383,6 +383,7 @@ def _llm_provider_table() -> list[tuple[str, str, str | None]]:
         ("Google", "google", None),
         ("Anthropic", "anthropic", "https://api.anthropic.com/"),
         ("ChatGPT (Plus or Pro plan)", "chatgpt", "https://api.openai.com/v1"),
+        ("Claude (Pro or Max plan, through Claude Code)", "claude_code", None),
         ("xAI", "xai", "https://api.x.ai/v1"),
         ("DeepSeek", "deepseek", "https://api.deepseek.com"),
         ("Qwen", "qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
@@ -441,6 +442,7 @@ def prompt_openai_compatible_url(default=None) -> str:
 
 # The menu entry that groups the providers used through a personal plan.
 _SUBSCRIPTION = ("subscription", None)
+_PLAN_PROVIDERS = (*SIGNED_IN_PROVIDERS, "claude_code")
 
 
 def select_llm_provider(default=None) -> tuple[str, str | None]:
@@ -451,12 +453,12 @@ def select_llm_provider(default=None) -> tuple[str, str | None]:
     base = (default or "").split("-cn")[0]
     choices = []
     for display, provider_key, url in PROVIDERS:
-        if provider_key in SIGNED_IN_PROVIDERS:
+        if provider_key in _PLAN_PROVIDERS:
             continue
         choices.append(questionary.Choice(display, value=(provider_key, url)))
         if provider_key == "anthropic":
-            choices.append(questionary.Choice("Subscription (use your ChatGPT plan)", value=_SUBSCRIPTION))
-    preselected = _SUBSCRIPTION if base in SIGNED_IN_PROVIDERS else next(
+            choices.append(questionary.Choice("Subscription (use your ChatGPT or Claude plan)", value=_SUBSCRIPTION))
+    preselected = _SUBSCRIPTION if base in _PLAN_PROVIDERS else next(
         ((key, url) for _, key, url in PROVIDERS if key == base), None
     )
 
@@ -476,7 +478,8 @@ def select_llm_provider(default=None) -> tuple[str, str | None]:
         choice = questionary.select(
             "Select your subscription:",
             choices=[questionary.Choice(display, value=(key, url))
-                     for display, key, url in PROVIDERS if key in SIGNED_IN_PROVIDERS],
+                     for display, key, url in PROVIDERS if key in _PLAN_PROVIDERS],
+            default=next(((key, url) for _, key, url in PROVIDERS if key == base and key in _PLAN_PROVIDERS), None),
             style=_MENU_STYLE,
         ).ask()
         if choice is None:
@@ -657,14 +660,29 @@ def confirm_ollama_endpoint(url: str) -> None:
         )
 
 
+def _ensure_claude_code() -> None:
+    """Make sure Claude Code is installed and signed in to a plan. It signs in by itself."""
+    from tradingagents.llm_clients import claude_code_client
+
+    try:
+        plan = claude_code_client.plan_status()
+    except claude_code_client.ClaudeCodeError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(code=1) from None
+    console.print(f"[green]✓ Using your Claude plan through Claude Code:[/green] {escape(plan)}")
+
+
 def ensure_signed_in(provider: str) -> None:
     """Make sure a plan provider's sign-in works before the run, offering to sign in now.
 
     Signing in runs as its own process (``tradingagents login chatgpt``), so its
     read of a pasted address ends with it and never takes a later answer."""
+    if provider.lower() == "claude_code":
+        _ensure_claude_code()
+        return
     if provider.lower() not in SIGNED_IN_PROVIDERS:
         return
-    from tradingagents.llm_clients import chatgpt_auth  # the one signed-in provider
+    from tradingagents.llm_clients import chatgpt_auth  # the one provider signed in to here
 
     try:
         chatgpt_auth.access_token()

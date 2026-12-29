@@ -295,6 +295,10 @@ SIGNED_IN_PROVIDERS = tuple(key for key, spec in OPENAI_COMPATIBLE_PROVIDERS.ite
 
 def check_endpoint(provider: str, base_url: str | None) -> None:
     """Raise ValueError when a provider pinned to its own endpoint is pointed elsewhere."""
+    if provider.lower() == "claude_code":
+        from .claude_code_client import check_no_endpoint
+        check_no_endpoint(base_url)
+        return
     spec = OPENAI_COMPATIBLE_PROVIDERS.get(provider.lower())
     if spec is not None and spec.pinned_base_url and base_url and base_url != spec.base_url:
         raise ValueError(f"Provider '{provider}' only connects to {spec.base_url}; "

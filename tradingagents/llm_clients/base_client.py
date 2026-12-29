@@ -22,6 +22,14 @@ def normalize_content(response):
     return response
 
 
+class ProviderStopError(RuntimeError):
+    """A failure every later call would meet too, such as a used-up plan.
+
+    Agents let it end the run instead of falling back to another call, and the
+    CLI shows its message without a traceback.
+    """
+
+
 class BaseLLMClient(ABC):
     """Abstract base class for LLM clients."""
 

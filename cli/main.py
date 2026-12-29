@@ -11,6 +11,7 @@ from cli.prompts import filter_analysts_for_asset_type, parse_analysts
 from cli.run import run_analysis
 from tradingagents.backtest import iter_grid, run_backtest, summarize
 from tradingagents.default_config import DEFAULT_CONFIG
+from tradingagents.llm_clients import ProviderStopError
 from tradingagents.llm_clients.openai_client import SIGNED_IN_PROVIDERS
 from tradingagents.portfolio import load_portfolio
 
@@ -91,6 +92,12 @@ def analyze(
     try:
         flags = {"ticker": ticker, "date": date, "analysts": analysts, "save": save, "show": show, "html": html}
         run_analysis(checkpoint=checkpoint, portfolio=portfolio_context, flags=flags)
+    except ProviderStopError as exc:
+        console.print(f"\n[red]The run stopped: {escape(str(exc))}[/red]")
+        saved = checkpoint if checkpoint is not None else DEFAULT_CONFIG["checkpoint_enabled"]
+        console.print("Run the same command with the same answers to continue where it stopped." if saved else
+                      "Its progress was not saved. With --checkpoint, a stopped run can be continued.")
+        raise typer.Exit(code=1) from None
     except _NO_CONSOLE_ERRORS:
         # A terminal with no console buffer cannot host the interactive prompts.
         # Emit one actionable line on stderr instead of a prompt_toolkit

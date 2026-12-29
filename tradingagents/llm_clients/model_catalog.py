@@ -223,6 +223,19 @@ MODEL_OPTIONS: ProviderModeOptions = {
     "bedrock": _CUSTOM_ONLY,
     # The plan's models are listed live from OpenAI once signed in.
     "chatgpt": _CUSTOM_ONLY,
+    # Claude Code's own names for the newest model of each family.
+    "claude_code": {
+        "quick": [
+            ("Claude Sonnet (latest) - Best speed and intelligence balance", "sonnet"),
+            ("Claude Haiku (latest) - Fastest, lightest on plan usage", "haiku"),
+            ("Custom model ID", "custom"),
+        ],
+        "deep": [
+            ("Claude Sonnet (latest) - Lighter on plan usage", "sonnet"),
+            ("Claude Opus (latest) - Deeper reasoning, uses the plan faster", "opus"),
+            ("Custom model ID", "custom"),
+        ],
+    },
 }
 
 
